@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BSD Betting Command Center</title>
+  <style>
+    :root { --bg:#0b1020; --panel:#121a30; --panel2:#1a2442; --txt:#e8edff; --muted:#9caad3; --b:#2a355b; --ok:#35d07f; --warn:#f3c969; --bad:#f47575; }
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,Segoe UI,Arial;background:radial-gradient(circle at top,#1a2750 0%,var(--bg) 45%);color:var(--txt)}
+    .wrap{max-width:1320px;margin:18px auto;padding:0 14px 28px}.title{font-size:28px;font-weight:800}.sub{color:var(--muted);margin:6px 0 14px}
+    .grid{display:grid;grid-template-columns:420px 1fr;gap:12px}.panel{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--b);border-radius:12px;padding:12px}
+    h2{margin:0 0 8px;font-size:15px}label{display:block;margin:8px 0 4px;color:var(--muted);font-size:12px}input,select,button{width:100%;padding:9px;border-radius:8px;border:1px solid var(--b);background:#0c1429;color:var(--txt)}
+    button{background:linear-gradient(90deg,#2c6eff,#4e8cff);border:0;font-weight:700;cursor:pointer}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.status{font-size:12px;color:var(--muted);margin-top:8px}
+    .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.card{border:1px solid var(--b);border-radius:10px;padding:10px;background:#0f1733}.k{color:var(--muted);font-size:12px}.v{font-size:22px;font-weight:800;margin-top:3px}
+    .section{margin-top:10px}.bars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.box{border:1px solid var(--b);border-radius:10px;padding:8px;background:#0f1733}.meter{height:9px;border-radius:999px;background:#243253;overflow:hidden;margin:5px 0}.meter>span{display:block;height:100%;background:linear-gradient(90deg,#3e84ff,#69a7ff)}
+    table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px;border-bottom:1px solid var(--b);text-align:left}th{color:var(--muted)}
+    .pill{padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800}.high{color:var(--ok);background:rgba(53,208,127,.18)}.med{color:var(--warn);background:rgba(243,201,105,.15)}.low{color:var(--bad);background:rgba(244,117,117,.15)}
+    .note{font-size:12px;color:var(--muted)}
+    @media(max-width:1100px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}.bars{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="title">BSD Betting Command Center</div>
+  <div class="sub">Versão com proxy local opcional (resolve bloqueios CORS em browser).</div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>1) Ligar à API BSD</h2>
+      <label>Base URL BSD</label>
+      <input id="baseUrl" value="https://sports.bzzoiro.com/api" />
+      <label>Token BSD</label>
+      <input id="apiToken" placeholder="cola aqui o teu token BSD" />
+      <label>Proxy URL (recomendado)</label>
+      <input id="proxyUrl" value="http://localhost:8787" />
+      <div class="note">Se o proxy estiver ligado, o dashboard usa: <code>/api/events</code> do proxy.</div>
+      <div class="row">
+        <div><label>Data (YYYY-MM-DD)</label><input id="eventDate" type="date" /></div>
+        <div><label>Timezone</label><input id="tz" value="Europe/Lisbon" /></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="loadApi" type="button">Atualizar jogos BSD</button>
+        <button id="demo" type="button">Modo Demo</button>
+      </div>
+      <div class="status" id="apiStatus">Sem dados BSD carregados.</div>
+
+      <h2 style="margin-top:14px">2) Jogo e Odds</h2>
+      <label>Jogo</label>
+      <select id="match"></select>
+      <div class="status" id="selectedGame">Seleciona um jogo para carregar detalhes.</div>
+      <div class="row">
+        <div><label>Odd Casa (1)</label><input id="oddH" type="number" step="0.01" value="2.50" /></div>
+        <div><label>Odd Empate (X)</label><input id="oddD" type="number" step="0.01" value="3.40" /></div>
+      </div>
+      <div class="row">
+        <div><label>Odd Fora (2)</label><input id="oddA" type="number" step="0.01" value="2.80" /></div>
+        <div><label>Odd Over 2.5</label><input id="oddO25" type="number" step="0.01" value="1.95" /></div>
+      </div>
+      <div class="row">
+        <div><label>Odd Under 2.5</label><input id="oddU25" type="number" step="0.01" value="1.88" /></div>
+        <div><label>Odd BTTS Sim</label><input id="oddBY" type="number" step="0.01" value="1.74" /></div>
+      </div>
+      <div class="row">
+        <div><label>Odd BTTS Não</label><input id="oddBN" type="number" step="0.01" value="2.10" /></div>
+        <div><label>Conf. extra (0-100)</label><input id="confidenceBoost" type="number" min="0" max="100" value="60" /></div>
+      </div>
+      <button id="run" type="button" style="margin-top:10px">Recalcular</button>
+      <div class="status" id="status">Aguardando cálculo…</div>
+    </div>
+
+    <div>
+      <div class="cards">
+        <div class="card"><div class="k">Prob. Casa</div><div id="pH" class="v">-</div></div>
+        <div class="card"><div class="k">Prob. Empate</div><div id="pD" class="v">-</div></div>
+        <div class="card"><div class="k">Prob. Fora</div><div id="pA" class="v">-</div></div>
+        <div class="card"><div class="k">Confiança</div><div id="conf" class="v">-</div></div>
+      </div>
+
+      <div class="panel section">
+        <h2>Modelo vs Mercado (1X2)</h2>
+        <div class="bars">
+          <div class="box"><div class="k">Casa</div><div id="txH"></div><div class="meter"><span id="bH"></span></div><div id="mxH"></div><div class="meter"><span id="mbH" style="background:#7083b3"></span></div></div>
+          <div class="box"><div class="k">Empate</div><div id="txD"></div><div class="meter"><span id="bD"></span></div><div id="mxD"></div><div class="meter"><span id="mbD" style="background:#7083b3"></span></div></div>
+          <div class="box"><div class="k">Fora</div><div id="txA"></div><div class="meter"><span id="bA"></span></div><div id="mxA"></div><div class="meter"><span id="mbA" style="background:#7083b3"></span></div></div>
+        </div>
+      </div>
+
+      <div class="panel section">
+        <h2>Value Bets</h2>
+        <table><thead><tr><th>Mercado</th><th>Prob. Modelo</th><th>Prob. Mercado</th><th>Edge</th><th>Odd Justa</th><th>Classe</th></tr></thead><tbody id="valueRows"></tbody></table>
+      </div>
+
+      <div class="panel section">
+        <h2>Insights Automáticos</h2>
+        <ul id="insights"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const pct = x => (x*100).toFixed(1)+'%';
+  const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+  const n = v => Number.parseFloat(v);
+  const safe = (v,d=0)=> Number.isFinite(v)?v:d;
+  let eventsCache = [];
+
+  function marketNorm3(h,d,a){ const ph=1/h, pd=1/d, pa=1/a; const s=ph+pd+pa||1; return [ph/s,pd/s,pa/s]; }
+  function classify(edge){ if(edge>=0.07)return ['Alta','pill high']; if(edge>=0.04)return ['Média','pill med']; return ['Baixa','pill low']; }
+
+  function getAny(obj, keys, fallback=null){
+    for(const k of keys){
+      const parts=k.split('.'); let cur=obj;
+      for(const p of parts){ if(cur && Object.prototype.hasOwnProperty.call(cur,p)) cur=cur[p]; else { cur=undefined; break; } }
+      if(cur!==undefined && cur!==null && cur!=='') return cur;
+    }
+    return fallback;
+  }
+
+  function tryExtractOdds(e){
+    const markets = getAny(e,['odds','markets','bookmakers'],null);
+    const out={};
+    if(!markets) return out;
+    if(typeof markets==='object' && !Array.isArray(markets)){
+      out.oddH = Number(getAny(markets,['home','odds_home','1x2.home']));
+      out.oddD = Number(getAny(markets,['draw','odds_draw','1x2.draw']));
+      out.oddA = Number(getAny(markets,['away','odds_away','1x2.away']));
+      out.oddO25 = Number(getAny(markets,['over25','odds_over_25','ou25.over']));
+      out.oddU25 = Number(getAny(markets,['under25','odds_under_25','ou25.under']));
+      out.oddBY = Number(getAny(markets,['btts_yes','odds_btts_yes']));
+      out.oddBN = Number(getAny(markets,['btts_no','odds_btts_no']));
+    }
+    return out;
+  }
+
+  function eventKey(e){
+    return getAny(e,['id','event_id','match_id','fixture_id'],null);
+  }
+
+  function labelEvent(e){
+    const home = getAny(e,['home_team_name','home_team.name','home_name','homeTeam.name','home_team_short_name'],'?');
+    const away = getAny(e,['away_team_name','away_team.name','away_name','awayTeam.name','away_team_short_name'],'?');
+    const league = getAny(e,['league_name','league.name','competition_name'],'Liga');
+    const date = getAny(e,['event_date','date','start_time'],'?');
+    const teams = (home === '?' && away === '?') ? 'Equipas indisponíveis na lista' : `${home} vs ${away}`;
+    return `${teams} — ${league} — ${date}`;
+  }
+
+  async function loadSelectedEventDetail(index){
+    const e = eventsCache[index];
+    if(!e) return;
+    const id = eventKey(e);
+    if(!id){ $('selectedGame').textContent = 'Sem ID do jogo no payload da lista.'; return; }
+
+    const base = $('baseUrl').value.replace(/\/$/,'');
+    const token = $('apiToken').value.trim();
+    const proxy = $('proxyUrl').value.trim().replace(/\/$/,'');
+    const useProxy = proxy.length > 0;
+    const target = useProxy ? `${proxy}/api/events/${id}` : `${base}/events/${id}/`;
+    const headers = useProxy
+      ? { 'X-BSD-Token': token, 'X-BSD-Base': base, 'Accept':'application/json' }
+      : { 'Authorization': `Token ${token}`, 'Accept':'application/json' };
+
+    try{
+      const r = await fetch(target, { headers });
+      if(!r.ok) throw new Error(`HTTP ${r.status}`);
+      const detail = await r.json();
+      const merged = { ...e, ...detail };
+      eventsCache[index] = merged;
+      applyEventToInputs(index);
+      const home = getAny(merged,['home_team_name','home_team.name','home_name'],'Casa');
+      const away = getAny(merged,['away_team_name','away_team.name','away_name'],'Fora');
+      $('selectedGame').textContent = `Detalhe carregado: ${home} vs ${away}`;
+    } catch(err){
+      $('selectedGame').textContent = `Sem detalhe do jogo (mantidos dados da lista): ${err.message}`;
+    }
+  }
+
+  async function loadFromApi(){
+    const base = $('baseUrl').value.replace(/\/$/,'');
+    const token = $('apiToken').value.trim();
+    const proxy = $('proxyUrl').value.trim().replace(/\/$/,'');
+    const tz = $('tz').value.trim() || 'Europe/Lisbon';
+    const date = $('eventDate').value;
+    if(!token){ $('apiStatus').textContent='Falta token BSD.'; return; }
+
+    const params = new URLSearchParams();
+    if(date){ params.set('date',date); params.set('from',date); params.set('to',date); }
+    params.set('limit','100'); params.set('tz',tz);
+
+    const directTarget = `${base}/events/?${params.toString()}`;
+    const viaProxyTarget = `${proxy}/api/events?${params.toString()}`;
+
+    $('apiStatus').textContent='A carregar jogos da BSD...';
+    try {
+      const useProxy = proxy.length > 0;
+      const target = useProxy ? viaProxyTarget : directTarget;
+      const headers = useProxy
+        ? { 'X-BSD-Token': token, 'X-BSD-Base': base, 'Accept':'application/json' }
+        : { 'Authorization': `Token ${token}`, 'Accept':'application/json' };
+
+      const r = await fetch(target, { headers });
+      if(!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = await r.json();
+      const events = Array.isArray(data) ? data : (data.results || data.data || data.events || []);
+      if(!events.length) throw new Error('Sem jogos para os filtros atuais.');
+
+      eventsCache = events;
+      $('match').innerHTML = events.map((e,i)=>`<option value="${i}">${labelEvent(e)}</option>`).join('');
+      $('apiStatus').textContent = `✅ ${events.length} jogos BSD carregados (${useProxy?'via proxy':'direto'}).`;
+      applyEventToInputs(0);
+      await loadSelectedEventDetail(0);
+      safeRecalc();
+    } catch(err){
+      $('apiStatus').textContent = `Falha BSD: ${err.message}. Se vires 'Failed to fetch', liga o proxy local e tenta de novo.`;
+    }
+  }
+
+  function applyEventToInputs(index){
+    const e = eventsCache[index]; if(!e) return;
+    const odds = tryExtractOdds(e);
+    ['oddH','oddD','oddA','oddO25','oddU25','oddBY','oddBN'].forEach(k=>{ const v=safe(odds[k],NaN); if(Number.isFinite(v)&&v>1) $(k).value=v.toFixed(2); });
+    if(!Object.keys(odds).length){
+      $('selectedGame').textContent = 'Este jogo não trouxe odds no payload atual (mantidas odds manuais).';
+    }
+  }
+
+  function loadDemo(){
+    eventsCache = [
+      {home_team_name:'Benfica',away_team_name:'Porto',league_name:'Liga Portugal',event_date:'2026-04-25',odds:{home:2.35,draw:3.25,away:3.05,over25:1.90,under25:1.90,btts_yes:1.80,btts_no:2.00}},
+      {home_team_name:'Arsenal',away_team_name:'Chelsea',league_name:'Premier League',event_date:'2026-04-26',odds:{home:2.05,draw:3.50,away:3.60,over25:1.85,under25:1.98,btts_yes:1.70,btts_no:2.15}},
+      {home_team_name:'Barcelona',away_team_name:'Sevilla',league_name:'LaLiga',event_date:'2026-04-26',odds:{home:1.75,draw:4.10,away:4.80,over25:1.72,under25:2.20,btts_yes:1.78,btts_no:2.05}}
+    ];
+    $('match').innerHTML = eventsCache.map((e,i)=>`<option value="${i}">${labelEvent(e)}</option>`).join('');
+    $('apiStatus').textContent = 'Modo Demo ativo (dados exemplo).';
+    applyEventToInputs(0); safeRecalc();
+  }
+
+  function recalc(){
+    const oh=n($('oddH').value), od=n($('oddD').value), oa=n($('oddA').value), o25=n($('oddO25').value), u25=n($('oddU25').value), by=n($('oddBY').value), bn=n($('oddBN').value);
+    if([oh,od,oa,o25,u25,by,bn].some(v=>!Number.isFinite(v)||v<=1)) throw new Error('Odds inválidas');
+
+    const [mH,mD,mA]=marketNorm3(oh,od,oa);
+    const boost=clamp((n($('confidenceBoost').value)||60)/100,0,1);
+    const current = eventsCache[n($('match').value)] || {};
+    const home = getAny(current,['home_team_name','home_team.name'],'Casa');
+    const away = getAny(current,['away_team_name','away_team.name'],'Fora');
+
+    let pH=clamp(mH+(boost-0.6)*0.08,0.08,0.85), pA=clamp(mA-(boost-0.6)*0.05,0.08,0.85), pD=clamp(1-pH-pA,0.08,0.60);
+    const s=pH+pD+pA; pH/=s; pD/=s; pA/=s;
+    const conf=Math.round(55+boost*30+(Math.abs(pH-mH)+Math.abs(pA-mA))*25);
+
+    $('pH').textContent=pct(pH); $('pD').textContent=pct(pD); $('pA').textContent=pct(pA); $('conf').textContent=conf+'/100';
+    $('txH').textContent='Modelo '+pct(pH); $('txD').textContent='Modelo '+pct(pD); $('txA').textContent='Modelo '+pct(pA);
+    $('mxH').textContent='Mercado '+pct(mH); $('mxD').textContent='Mercado '+pct(mD); $('mxA').textContent='Mercado '+pct(mA);
+    $('bH').style.width=(pH*100)+'%'; $('bD').style.width=(pD*100)+'%'; $('bA').style.width=(pA*100)+'%';
+    $('mbH').style.width=(mH*100)+'%'; $('mbD').style.width=(mD*100)+'%'; $('mbA').style.width=(mA*100)+'%';
+
+    const mkO25=(1/o25)/((1/o25)+(1/u25)), pO25=clamp(mkO25+(boost-0.5)*0.10,0.15,0.9);
+    const mkBY=(1/by)/((1/by)+(1/bn)), pBY=clamp(mkBY+(boost-0.5)*0.08,0.15,0.9);
+
+    const markets=[['1 (Casa)',pH,mH],['X (Empate)',pD,mD],['2 (Fora)',pA,mA],['Over 2.5',pO25,mkO25],['Under 2.5',1-pO25,1-mkO25],['BTTS Sim',pBY,mkBY],['BTTS Não',1-pBY,1-mkBY]];
+    $('valueRows').innerHTML=markets.map(([name,pm,pk])=>{const edge=pm-pk;const [lb,cl]=classify(edge);return `<tr><td>${name}</td><td>${pct(pm)}</td><td>${pct(pk)}</td><td>${(edge*100).toFixed(1)} p.p.</td><td>${(1/pm).toFixed(2)}</td><td><span class="${cl} pill">${lb}</span></td></tr>`;}).join('');
+
+    const insights=[];
+    if((pO25-mkO25)>=0.06) insights.push(`Tendência forte para Over 2.5 em ${home} vs ${away}.`);
+    if((pA-mA)>=0.05) insights.push(`Equipa visitante (${away}) potencialmente subvalorizada.`);
+    if((pH-mH)>=0.05) insights.push(`Mercado pode subestimar o lado da casa (${home}).`);
+    if(conf>=75) insights.push('Confiança alta no desvio modelo vs mercado.');
+    if(!insights.length) insights.push('Sem edge claro: melhor decisão pode ser não apostar.');
+    $('insights').innerHTML=insights.map(i=>`<li>${i}</li>`).join('');
+    $('status').textContent='Atualizado agora ✔';
+  }
+
+  function safeRecalc(){ try{ recalc(); } catch(err){ $('status').textContent=`Erro: ${err.message}. Usa odds > 1 e ponto decimal (2.55).`; } }
+
+  $('loadApi').addEventListener('click', loadFromApi);
+  $('demo').addEventListener('click', loadDemo);
+  $('match').addEventListener('change', async ()=>{ const idx = n($('match').value); applyEventToInputs(idx); await loadSelectedEventDetail(idx); safeRecalc(); });
+  document.querySelectorAll('input').forEach(i=>i.addEventListener('input', safeRecalc));
+  $('run').addEventListener('click', safeRecalc);
+  $('eventDate').value = new Date().toISOString().slice(0,10);
+  loadDemo();
+</script>
+</body>
+</html>
